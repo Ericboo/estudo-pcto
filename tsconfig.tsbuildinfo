@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/main.tsx","./src/types.ts","./src/vite-env.d.ts","./src/components/Dashboard.tsx","./src/components/MarkdownBoard.tsx","./src/components/MemoryTab.tsx","./src/components/QuestionsTab.tsx","./src/components/SummaryTab.tsx","./src/components/TutorTab.tsx","./src/lib/firebase.ts","./src/lib/firestoreStore.ts","./src/lib/tutorAi.ts"],"version":"5.9.3"}

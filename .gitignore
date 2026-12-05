@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+*:Zone.Identifier
+.DS_Store
+CONTEXTO.md
+docs/claude-exports/
+firestore.rules
+
