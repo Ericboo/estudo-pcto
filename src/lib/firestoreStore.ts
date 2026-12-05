@@ -83,11 +83,15 @@ export async function loadAllSubjects(uid?: string): Promise<Subject[]> {
     if (cached) {
       try {
         const parsed = JSON.parse(cached) as Subject[];
-        // Garante inclusão automática da matéria 'redes' no cache local
-        if (!parsed.some((s) => s.id === 'redes')) {
-          const seedRedes = seed.find((s) => s.id === 'redes');
-          if (seedRedes) {
+        // Garante inclusão ou atualização automática da matéria 'redes' (com Aula do Zero + Áudio) no cache local
+        const seedRedes = seed.find((s) => s.id === 'redes');
+        if (seedRedes) {
+          const rdIdx = parsed.findIndex((s) => s.id === 'redes');
+          if (rdIdx === -1) {
             parsed.push(seedRedes);
+            localStorage.setItem(LS_KEYS.subjects, JSON.stringify(parsed));
+          } else if (!parsed[rdIdx].summarySections.some((sec) => Boolean(sec.audioPath))) {
+            parsed[rdIdx] = seedRedes;
             localStorage.setItem(LS_KEYS.subjects, JSON.stringify(parsed));
           }
         }
@@ -128,6 +132,8 @@ export async function loadAllSubjects(uid?: string): Promise<Subject[]> {
       order: d.data().order ?? 0,
       title: d.data().title ?? '',
       markdown: d.data().markdown ?? '',
+      lessonMarkdown: d.data().lessonMarkdown ?? '',
+      audioPath: d.data().audioPath ?? '',
     }));
 
     const questions: Question[] = qSnap.docs
@@ -234,13 +240,18 @@ export async function loadAllSubjects(uid?: string): Promise<Subject[]> {
     }
   }
 
-  // Sincronização automática da nova matéria 'redes' (Redes de Computadores)
-  if (!subjects.some((s) => s.id === 'redes')) {
-    const seedRedes = getSeedSubjects().find((s) => s.id === 'redes');
-    if (seedRedes) {
+  // Sincronização automática da matéria 'redes' (inclui atualização com Aula do Zero + Áudio MP3)
+  const seedRedes = getSeedSubjects().find((s) => s.id === 'redes');
+  if (seedRedes) {
+    const rdIdx = subjects.findIndex((s) => s.id === 'redes');
+    if (rdIdx === -1) {
       await seedSubjectsToFirestore([seedRedes]);
       subjects.push(seedRedes);
       subjects.sort((a, b) => a.order - b.order);
+    } else if (!subjects[rdIdx].summarySections.some((sec) => Boolean(sec.audioPath))) {
+      await deleteSubject('redes', uid);
+      await seedSubjectsToFirestore([seedRedes]);
+      subjects[rdIdx] = seedRedes;
     }
   }
 
@@ -271,14 +282,17 @@ export async function seedSubjectsToFirestore(subjects: Subject[]): Promise<void
     const ops: Array<{ ref: ReturnType<typeof doc>; data: Record<string, unknown> }> = [];
 
     for (const sec of subj.summarySections) {
+      const secData: Record<string, unknown> = {
+        order: sec.order,
+        title: sec.title,
+        markdown: sec.markdown,
+        updatedAt: ts,
+      };
+      if (sec.lessonMarkdown) secData.lessonMarkdown = sec.lessonMarkdown;
+      if (sec.audioPath) secData.audioPath = sec.audioPath;
       ops.push({
         ref: doc(db, 'subjects', subj.id, 'summarySections', sec.id),
-        data: {
-          order: sec.order,
-          title: sec.title,
-          markdown: sec.markdown,
-          updatedAt: ts,
-        },
+        data: secData,
       });
     }
 
@@ -427,12 +441,15 @@ export async function upsertSummarySection(
     return;
   }
 
-  await setDoc(doc(db, 'subjects', subjectId, 'summarySections', section.id), {
+  const payload: Record<string, unknown> = {
     order: section.order,
     title: section.title,
     markdown: section.markdown,
     updatedAt: nowIso(),
-  });
+  };
+  if (section.lessonMarkdown) payload.lessonMarkdown = section.lessonMarkdown;
+  if (section.audioPath) payload.audioPath = section.audioPath;
+  await setDoc(doc(db, 'subjects', subjectId, 'summarySections', section.id), payload);
 }
 
 export async function addQuestionsToSubject(

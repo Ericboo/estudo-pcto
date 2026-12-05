@@ -462,7 +462,9 @@ export function App() {
           />
         ) : (
           <>
-            {activeTab === 'resumo' && <SummaryTab subject={activeSubject} />}
+            {activeTab === 'resumo' && (
+              <SummaryTab key={activeSubject.id} subject={activeSubject} />
+            )}
             {activeTab === 'memorizacao' && (
               <MemoryTab
                 subject={activeSubject}

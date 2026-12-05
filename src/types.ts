@@ -28,6 +28,8 @@ export interface SummarySection {
   order: number;
   title: string;
   markdown: string;
+  lessonMarkdown?: string;
+  audioPath?: string;
 }
 
 export interface FocusItem {
