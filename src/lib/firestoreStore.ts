@@ -206,6 +206,20 @@ export async function loadAllSubjects(uid?: string): Promise<Subject[]> {
     return seed;
   }
 
+  // Sincronização automática da atualização completa de Português (caderno 30/11 a 02/12)
+  const ptIdx = subjects.findIndex((s) => s.id === 'portugues');
+  if (ptIdx !== -1) {
+    const hasNewPt = (subjects[ptIdx].envios || []).some((e) => e.includes('02/12/2026'));
+    if (!hasNewPt) {
+      const seedPt = getSeedSubjects().find((s) => s.id === 'portugues');
+      if (seedPt) {
+        await deleteSubject('portugues', uid);
+        await seedSubjectsToFirestore([seedPt]);
+        subjects[ptIdx] = seedPt;
+      }
+    }
+  }
+
   return subjects;
 }
 
