@@ -25,7 +25,17 @@ import {
   saveChatSession,
   createNewSubject,
   deleteSubject,
+  loadDailyPlan,
+  saveDailyPlan,
+  loadReviewQueue,
+  saveSubjectReviewState,
 } from './lib/firestoreStore';
+import {
+  addDaysSkippingSunday,
+  createEmptyDailyPlan,
+  nextIntervalForCount,
+  toLocalDateKey,
+} from './lib/reviewSchedule';
 import { Dashboard } from './components/Dashboard';
 import { SummaryTab } from './components/SummaryTab';
 import { MemoryTab } from './components/MemoryTab';
@@ -38,6 +48,8 @@ import type {
   ChatMessage,
   ActiveTab,
   Question,
+  DailyPlan,
+  SubjectReviewState,
 } from './types';
 
 export function App() {
@@ -45,9 +57,14 @@ export function App() {
   const [authReady, setAuthReady] = useState(!isFirebaseConfigured);
   const [authError, setAuthError] = useState('');
 
+  const todayKey = useMemo(() => toLocalDateKey(), []);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [answers, setAnswers] = useState<Record<string, QuestionAnswer>>({});
   const [drillAttempts, setDrillAttempts] = useState<Record<string, DrillAttempt>>({});
+  const [dailyPlan, setDailyPlan] = useState<DailyPlan>(() =>
+    createEmptyDailyPlan(toLocalDateKey(), 2)
+  );
+  const [reviewQueue, setReviewQueue] = useState<Record<string, SubjectReviewState>>({});
   const [chatBySubject, setChatBySubject] = useState<Record<string, ChatMessage[]>>({});
   const [loadingData, setLoadingData] = useState(true);
   const [dataError, setDataError] = useState('');
@@ -78,14 +95,18 @@ export function App() {
     setLoadingData(true);
     setDataError('');
     try {
-      const [subs, ans, drills] = await Promise.all([
+      const [subs, ans, drills, plan, queue] = await Promise.all([
         loadAllSubjects(uid),
         loadUserAnswers(uid),
         loadDrillAttempts(uid),
+        loadDailyPlan(todayKey, uid),
+        loadReviewQueue(uid),
       ]);
       setSubjects(subs);
       setAnswers(ans);
       setDrillAttempts(drills);
+      setDailyPlan(plan || createEmptyDailyPlan(todayKey, 2));
+      setReviewQueue(queue);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.toLowerCase().includes('permission') && auth) {
@@ -98,7 +119,7 @@ export function App() {
     } finally {
       setLoadingData(false);
     }
-  }, [uid, user]);
+  }, [todayKey, uid, user]);
 
   useEffect(() => {
     if (authReady) {
@@ -137,6 +158,88 @@ export function App() {
   const handleSaveDrillAttempt = async (drillId: string, attempt: DrillAttempt) => {
     setDrillAttempts((prev) => ({ ...prev, [drillId]: attempt }));
     await saveDrillAttempt(drillId, attempt, uid);
+  };
+
+  const handleUpdateDailyPlan = async (next: DailyPlan) => {
+    setDailyPlan(next);
+    await saveDailyPlan(next, uid);
+  };
+
+  const handleSendToReview = async (subjectId: string) => {
+    const now = new Date().toISOString();
+    const nextPlan: DailyPlan = {
+      ...dailyPlan,
+      progress: {
+        ...dailyPlan.progress,
+        [subjectId]: {
+          summaryDone: true,
+          memoryDone: true,
+          questionsDone: true,
+          sentToReview: true,
+          sentAt: now,
+        },
+      },
+      updatedAt: now,
+    };
+
+    const prevState = reviewQueue[subjectId];
+    const nextCount = (prevState?.reviewCount ?? 0) + 1;
+    const intervalDays = nextIntervalForCount(nextCount);
+    const nextReviewDate = addDaysSkippingSunday(todayKey, intervalDays);
+    const nextReviewState: SubjectReviewState = {
+      subjectId,
+      reviewCount: nextCount,
+      lastReviewedDate: todayKey,
+      nextReviewDate,
+      intervalDays,
+      updatedAt: now,
+    };
+
+    setDailyPlan(nextPlan);
+    setReviewQueue((prev) => ({ ...prev, [subjectId]: nextReviewState }));
+    await Promise.all([
+      saveDailyPlan(nextPlan, uid),
+      saveSubjectReviewState(nextReviewState, uid),
+    ]);
+  };
+
+  const handleReopenReviewToday = async (subjectId: string) => {
+    const now = new Date().toISOString();
+    const curProg = dailyPlan.progress[subjectId];
+    const nextPlan: DailyPlan = {
+      ...dailyPlan,
+      progress: {
+        ...dailyPlan.progress,
+        [subjectId]: {
+          summaryDone: curProg?.summaryDone ?? true,
+          memoryDone: curProg?.memoryDone ?? true,
+          questionsDone: curProg?.questionsDone ?? true,
+          sentToReview: false,
+        },
+      },
+      updatedAt: now,
+    };
+    setDailyPlan(nextPlan);
+
+    const prevState = reviewQueue[subjectId];
+    if (prevState && prevState.lastReviewedDate === todayKey && prevState.reviewCount > 0) {
+      const revertedCount = Math.max(0, prevState.reviewCount - 1);
+      const nextReviewState: SubjectReviewState = {
+        subjectId,
+        reviewCount: revertedCount,
+        nextReviewDate: todayKey,
+        intervalDays: 0,
+        updatedAt: now,
+      };
+      setReviewQueue((prev) => ({ ...prev, [subjectId]: nextReviewState }));
+      await Promise.all([
+        saveDailyPlan(nextPlan, uid),
+        saveSubjectReviewState(nextReviewState, uid),
+      ]);
+      return;
+    }
+
+    await saveDailyPlan(nextPlan, uid);
   };
 
   const handleUpdateMessages = async (subjectId: string, next: ChatMessage[]) => {
@@ -344,9 +447,15 @@ export function App() {
           </div>
         ) : !activeSubject ? (
           <Dashboard
+            todayKey={todayKey}
             subjects={subjects}
             answers={answers}
             drillAttempts={drillAttempts}
+            dailyPlan={dailyPlan}
+            reviewQueue={reviewQueue}
+            onUpdateDailyPlan={handleUpdateDailyPlan}
+            onSendToReview={handleSendToReview}
+            onReopenReviewToday={handleReopenReviewToday}
             onOpenSubject={handleOpenSubject}
             onAddSubject={handleAddSubject}
             onDeleteSubject={handleDeleteSubject}

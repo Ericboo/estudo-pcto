@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Scale,
   BookOpen,
+  Network,
   Plus,
   AlertOctagon,
   CheckCircle2,
@@ -11,21 +12,41 @@ import {
   Target,
   Trash2,
 } from 'lucide-react';
-import type { Subject, QuestionAnswer, DrillAttempt } from '../types';
+import { DailyReviewSection } from './DailyReviewSection';
+import type {
+  ActiveTab,
+  DailyPlan,
+  DrillAttempt,
+  QuestionAnswer,
+  Subject,
+  SubjectReviewState,
+} from '../types';
 
 interface DashboardProps {
+  todayKey: string;
   subjects: Subject[];
   answers: Record<string, QuestionAnswer>;
   drillAttempts: Record<string, DrillAttempt>;
-  onOpenSubject: (subjectId: string, tab?: 'resumo' | 'memorizacao' | 'questoes' | 'tutor', onlyErrors?: boolean) => void;
+  dailyPlan: DailyPlan;
+  reviewQueue: Record<string, SubjectReviewState>;
+  onUpdateDailyPlan: (next: DailyPlan) => Promise<void>;
+  onSendToReview: (subjectId: string) => Promise<void>;
+  onReopenReviewToday: (subjectId: string) => Promise<void>;
+  onOpenSubject: (subjectId: string, tab?: ActiveTab, onlyErrors?: boolean) => void;
   onAddSubject: (name: string, shortName: string) => Promise<void>;
   onDeleteSubject: (subjectId: string) => Promise<void>;
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({
+  todayKey,
   subjects,
   answers,
   drillAttempts,
+  dailyPlan,
+  reviewQueue,
+  onUpdateDailyPlan,
+  onSendToReview,
+  onReopenReviewToday,
   onOpenSubject,
   onAddSubject,
   onDeleteSubject,
@@ -111,6 +132,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </div>
 
+      {/* Daily Review Planner */}
+      <DailyReviewSection
+        todayKey={todayKey}
+        subjects={subjects}
+        dailyPlan={dailyPlan}
+        reviewQueue={reviewQueue}
+        answers={answers}
+        drillAttempts={drillAttempts}
+        onUpdatePlan={onUpdateDailyPlan}
+        onSendToReview={onSendToReview}
+        onReopenReviewToday={onReopenReviewToday}
+        onOpenSubject={(id, tab) => onOpenSubject(id, tab)}
+      />
+
       {/* Subjects Grid */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
@@ -159,7 +194,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
             const subAnswered = s.questions.filter((q) => answers[q.id]?.selected).length;
             const latestDrill = s.drills[0];
             const latestAttempt = latestDrill ? drillAttempts[latestDrill.id] : undefined;
-            const Icon = s.icon === 'Scale' ? Scale : BookOpen;
+            const Icon =
+              s.icon === 'Scale' ? Scale : s.icon === 'Network' ? Network : BookOpen;
+            const iconColorClass =
+              s.color === 'sky'
+                ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
+                : s.color === 'emerald'
+                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                  : 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
 
             return (
               <div
@@ -170,11 +212,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <div
-                        className={`flex h-11 w-11 items-center justify-center rounded-2xl ${
-                          s.color === 'sky'
-                            ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
-                            : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                        }`}
+                        className={`flex h-11 w-11 items-center justify-center rounded-2xl ${iconColorClass}`}
                       >
                         <Icon className="h-5 w-5" />
                       </div>

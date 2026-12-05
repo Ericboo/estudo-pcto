@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   deleteDoc,
+  getDoc,
   getDocs,
   setDoc,
   writeBatch,
@@ -19,6 +20,8 @@ import type {
   QuestionAnswer,
   DrillAttempt,
   ChatMessage,
+  DailyPlan,
+  SubjectReviewState,
 } from '../types';
 
 const LS_KEYS = {
@@ -26,6 +29,8 @@ const LS_KEYS = {
   answers: 'estudo_pcto_answers_v1',
   drills: 'estudo_pcto_drills_v1',
   chats: 'estudo_pcto_chats_v1',
+  dailyPlans: 'estudo_pcto_daily_plans_v1',
+  reviewQueue: 'estudo_pcto_review_queue_v1',
 };
 
 export function getSeedSubjects(): Subject[] {
@@ -73,15 +78,24 @@ function deserializeRows(raw: unknown): string[][] {
  */
 export async function loadAllSubjects(uid?: string): Promise<Subject[]> {
   if (!isFirebaseConfigured || !db || !uid) {
+    const seed = getSeedSubjects();
     const cached = localStorage.getItem(LS_KEYS.subjects);
     if (cached) {
       try {
-        return JSON.parse(cached) as Subject[];
+        const parsed = JSON.parse(cached) as Subject[];
+        // Garante inclusão automática da matéria 'redes' no cache local
+        if (!parsed.some((s) => s.id === 'redes')) {
+          const seedRedes = seed.find((s) => s.id === 'redes');
+          if (seedRedes) {
+            parsed.push(seedRedes);
+            localStorage.setItem(LS_KEYS.subjects, JSON.stringify(parsed));
+          }
+        }
+        return parsed;
       } catch {
         // ignore
       }
     }
-    const seed = getSeedSubjects();
     localStorage.setItem(LS_KEYS.subjects, JSON.stringify(seed));
     return seed;
   }
@@ -217,6 +231,16 @@ export async function loadAllSubjects(uid?: string): Promise<Subject[]> {
         await seedSubjectsToFirestore([seedPt]);
         subjects[ptIdx] = seedPt;
       }
+    }
+  }
+
+  // Sincronização automática da nova matéria 'redes' (Redes de Computadores)
+  if (!subjects.some((s) => s.id === 'redes')) {
+    const seedRedes = getSeedSubjects().find((s) => s.id === 'redes');
+    if (seedRedes) {
+      await seedSubjectsToFirestore([seedRedes]);
+      subjects.push(seedRedes);
+      subjects.sort((a, b) => a.order - b.order);
     }
   }
 
@@ -658,4 +682,122 @@ export async function saveChatSession(
     messages: trimmed,
     updatedAt: nowIso(),
   });
+}
+
+// ===============================================================
+// Daily Study Plan & Spaced Review Queue
+// ===============================================================
+
+export async function loadDailyPlan(
+  dateKey: string,
+  uid?: string
+): Promise<DailyPlan | null> {
+  if (!isFirebaseConfigured || !db || !uid) {
+    try {
+      const all = JSON.parse(localStorage.getItem(LS_KEYS.dailyPlans) || '{}') as Record<
+        string,
+        DailyPlan
+      >;
+      return all[dateKey] || null;
+    } catch {
+      return null;
+    }
+  }
+
+  const snap = await getDoc(doc(db, 'userProgress', uid, 'dailyPlans', dateKey));
+  if (!snap.exists()) return null;
+  const data = snap.data();
+  return {
+    date: String(data.date ?? dateKey),
+    dailyLimit: typeof data.dailyLimit === 'number' ? data.dailyLimit : 2,
+    selectedSubjectIds: Array.isArray(data.selectedSubjectIds)
+      ? data.selectedSubjectIds.map(String)
+      : [],
+    progress: (data.progress as DailyPlan['progress']) ?? {},
+    overrideSundayRest: Boolean(data.overrideSundayRest),
+    updatedAt: data.updatedAt ? String(data.updatedAt) : undefined,
+  };
+}
+
+export async function saveDailyPlan(plan: DailyPlan, uid?: string): Promise<void> {
+  const payload: DailyPlan = {
+    date: plan.date,
+    dailyLimit: Math.max(1, Math.min(10, plan.dailyLimit || 2)),
+    selectedSubjectIds: plan.selectedSubjectIds.slice(0, 10),
+    progress: plan.progress || {},
+    overrideSundayRest: Boolean(plan.overrideSundayRest),
+    updatedAt: nowIso(),
+  };
+
+  if (!isFirebaseConfigured || !db || !uid) {
+    let all: Record<string, DailyPlan> = {};
+    try {
+      all = JSON.parse(localStorage.getItem(LS_KEYS.dailyPlans) || '{}');
+    } catch {
+      all = {};
+    }
+    all[plan.date] = payload;
+    localStorage.setItem(LS_KEYS.dailyPlans, JSON.stringify(all));
+    return;
+  }
+
+  await setDoc(doc(db, 'userProgress', uid, 'dailyPlans', plan.date), payload);
+}
+
+export async function loadReviewQueue(
+  uid?: string
+): Promise<Record<string, SubjectReviewState>> {
+  if (!isFirebaseConfigured || !db || !uid) {
+    try {
+      return JSON.parse(localStorage.getItem(LS_KEYS.reviewQueue) || '{}');
+    } catch {
+      return {};
+    }
+  }
+
+  const snap = await getDocs(collection(db, 'userProgress', uid, 'reviewQueue'));
+  const res: Record<string, SubjectReviewState> = {};
+  for (const d of snap.docs) {
+    const data = d.data();
+    res[d.id] = {
+      subjectId: String(data.subjectId ?? d.id),
+      reviewCount: typeof data.reviewCount === 'number' ? data.reviewCount : 0,
+      lastReviewedDate: data.lastReviewedDate ? String(data.lastReviewedDate) : undefined,
+      nextReviewDate: data.nextReviewDate ? String(data.nextReviewDate) : undefined,
+      intervalDays: typeof data.intervalDays === 'number' ? data.intervalDays : undefined,
+      updatedAt: data.updatedAt ? String(data.updatedAt) : undefined,
+    };
+  }
+  return res;
+}
+
+export async function saveSubjectReviewState(
+  state: SubjectReviewState,
+  uid?: string
+): Promise<void> {
+  const payload: Record<string, unknown> = {
+    subjectId: state.subjectId,
+    reviewCount: Math.max(0, state.reviewCount),
+    updatedAt: nowIso(),
+  };
+  if (state.lastReviewedDate) payload.lastReviewedDate = state.lastReviewedDate;
+  if (state.nextReviewDate) payload.nextReviewDate = state.nextReviewDate;
+  if (typeof state.intervalDays === 'number') payload.intervalDays = state.intervalDays;
+
+  if (!isFirebaseConfigured || !db || !uid) {
+    let all: Record<string, SubjectReviewState> = {};
+    try {
+      all = JSON.parse(localStorage.getItem(LS_KEYS.reviewQueue) || '{}');
+    } catch {
+      all = {};
+    }
+    all[state.subjectId] = {
+      ...state,
+      updatedAt: String(payload.updatedAt),
+    };
+    localStorage.setItem(LS_KEYS.reviewQueue, JSON.stringify(all));
+    return;
+  }
+
+  await setDoc(doc(db, 'userProgress', uid, 'reviewQueue', state.subjectId), payload);
 }

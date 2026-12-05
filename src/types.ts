@@ -123,4 +123,30 @@ export interface ChatMessage {
   createdAt: string;
 }
 
+export interface DailySubjectProgress {
+  summaryDone: boolean;
+  memoryDone: boolean;
+  questionsDone: boolean;
+  sentToReview: boolean;
+  sentAt?: string;
+}
+
+export interface DailyPlan {
+  date: string; // YYYY-MM-DD (local)
+  dailyLimit: number; // default: 2
+  selectedSubjectIds: string[];
+  progress: Record<string, DailySubjectProgress>;
+  overrideSundayRest?: boolean;
+  updatedAt?: string;
+}
+
+export interface SubjectReviewState {
+  subjectId: string;
+  reviewCount: number;
+  lastReviewedDate?: string; // YYYY-MM-DD
+  nextReviewDate?: string; // YYYY-MM-DD
+  intervalDays?: number;
+  updatedAt?: string;
+}
+
 export type ActiveTab = 'resumo' | 'memorizacao' | 'questoes' | 'tutor';
