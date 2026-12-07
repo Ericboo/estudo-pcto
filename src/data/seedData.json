@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-05T22:51:52.522618+00:00",
+  "generatedAt": "2026-12-07T12:35:44.888459+00:00",
   "subjects": [
     {
       "id": "processo-penal",
@@ -759,8 +759,8 @@
           "prompt": "O MP pode requerer a revogação da prisão preventiva, e o juiz pode revogá-la de ofício se verificar a falta de motivo para que subsista.",
           "options": [
             {
-              "key": "1",
-              "text": "Certo - chutei. não tenho conhecimento sobre revogação da prisão preventiva e é bom colocar no resumo do caderno."
+              "key": "C",
+              "text": "Certo"
             },
             {
               "key": "E",
@@ -915,26 +915,26 @@
           "day": 3,
           "topicCode": "C",
           "type": "mc",
-          "prompt": "José, réu primário, foi preso em flagrante acusado de crime doloso punível com reclusão de no máximo quatro anos. Na audiência de custódia, o juiz decretou a prisão preventiva de ofício. A defesa pediu reconsideração, alegando conduta atípica. O juiz acatou a tese e relaxou a prisão. Julgue (C/E):",
+          "prompt": "José, réu primário, foi preso em flagrante acusado de crime doloso punível com reclusão de no máximo quatro anos. Na audiência de custódia, o juiz decretou a prisão preventiva de ofício. A defesa pediu reconsideração, alegando conduta atípica. O juiz acatou a tese e relaxou a prisão.\n\nJulgue os itens I a IV como Certo (C) ou Errado (E) e assinale a sequência correta:\n\nI. Nessa situação, a primeira decisão do juiz foi regular, já que os tribunais superiores têm admitido, de ofício, a conversão da prisão em flagrante em prisão preventiva durante a audiência de custódia.\nII. Em se tratando do crime praticado por José, admite-se a decretação de prisão preventiva.\nIII. A decisão do juiz, que relaxou a prisão por entender que a conduta de José havia sido atípica, não faz coisa julgada.\nIV. Devido à pena prevista para o crime praticado por José, delegados ficam vedados a arbitrar a fiança.",
           "options": [
             {
-              "key": "1",
-              "text": "I. Nessa situação, a primeira decisão do juiz foi regular, já que os tribunais superiores têm admitido, de ofício, a conversão da prisão em flagrante em prisão preventiva durante a audiência de custódia."
+              "key": "A",
+              "text": "C, E, C, E"
             },
             {
-              "key": "2",
-              "text": "II. Em se tratando do crime praticado por José, admite-se a decretação de prisão preventiva."
+              "key": "B",
+              "text": "E, C, C, E"
             },
             {
-              "key": "3",
-              "text": "III. A decisão do juiz, que relaxou a prisão por entender que a conduta de José havia sido atípica, não faz coisa julgada."
+              "key": "C",
+              "text": "E, E, C, E"
             },
             {
-              "key": "4",
-              "text": "IV. Devido à pena prevista para o crime praticado por José, delegados ficam vedados a arbitrar a fiança."
+              "key": "D",
+              "text": "E, E, E, C"
             }
           ],
-          "answer": "E, E, C, E",
+          "answer": "C",
           "explanation": "I: conversão de ofício é vedada após o Pacote Anticrime. II: primário com pena máx. de 4 anos não admite preventiva (art. 313, I). IV: delegado arbitra fiança até 4 anos (art. 322)",
           "board": "Cebraspe",
           "organ": "PC-SE",
@@ -1426,8 +1426,8 @@
               "text": "a prisão é ilícita, por caracterizar flagrante forjado pelo policial disfarçado."
             }
           ],
-          "answer": "Anulada",
-          "explanation": "Gabarito preliminar era B. Fora das Leis de Drogas e de Armas não há \"agente disfarçado\" na lei; se o policial solicitou o laudo, é preparado",
+          "answer": "B",
+          "explanation": "Questão ANULADA pela banca no gabarito definitivo (gabarito preliminar era B). Fora das Leis de Drogas e de Armas não há agente disfarçado na lei; se o policial solicitou o laudo, é flagrante preparado.",
           "board": "Cebraspe",
           "organ": "PC-PB",
           "role": "Delegado",
@@ -1817,26 +1817,26 @@
           "day": 5,
           "topicCode": "C",
           "type": "mc",
-          "prompt": "Julgue (C/E), a respeito da prisão em flagrante:",
+          "prompt": "A respeito da prisão em flagrante, julgue os itens I a IV como Certo (C) ou Errado (E) e assinale a sequência correta:\n\nI. O conduzido não poderá se negar à realização do exame de corpo de delito quando da lavratura do auto de prisão em flagrante.\nII. Em razão da existência das audiências de custódia, não pode o delegado relaxar o flagrante realizado por policiais militares, ainda que eivado de vícios.\nIII. Ainda que não haja testemunhas da infração penal, poderá ser realizado o auto de prisão em flagrante, caso em que o auto deverá ser assinado por duas testemunhas da apresentação do preso à autoridade e pelo condutor.\nIV. Em caso de falta ou impedimento do escrivão, qualquer pessoa compromissada e designada pela autoridade pode lavrar o auto de prisão em flagrante.",
           "options": [
             {
-              "key": "1",
-              "text": "I. O conduzido não poderá se negar à realização do exame de corpo de delito quando da lavratura do auto de prisão em flagrante."
+              "key": "A",
+              "text": "C, E, C, C"
             },
             {
-              "key": "2",
-              "text": "II. Em razão da existência das audiências de custódia, não pode o delegado relaxar o flagrante realizado por policiais militares, ainda que eivado de vícios."
+              "key": "B",
+              "text": "E, E, C, C"
             },
             {
-              "key": "3",
-              "text": "III. Ainda que não haja testemunhas da infração penal, poderá ser realizado o auto de prisão em flagrante, caso em que o auto deverá ser assinado por duas testemunhas da apresentação do preso à autoridade e pelo condutor."
+              "key": "C",
+              "text": "E, C, C, C"
             },
             {
-              "key": "4",
-              "text": "IV. Em caso de falta ou impedimento do escrivão, qualquer pessoa compromissada e designada pela autoridade pode lavrar o auto de prisão em flagrante."
+              "key": "D",
+              "text": "E, E, C, E"
             }
           ],
-          "answer": "E, E, C, C",
+          "answer": "B",
           "explanation": "I: ninguém é obrigado a produzir prova contra si. II: delegado é o 1º filtro e pode relaxar. III: art. 304, §2º. IV: art. 305",
           "board": "Cebraspe",
           "organ": "PCDF",
@@ -1960,8 +1960,8 @@
           "prompt": "Tiago, em concurso com Lucas, matou a vítima mediante emboscada, logo em seguida a injusta provocação dela, sob o domínio de violenta emoção. Nessa situação, por se tratar de homicídio qualificado, o crime é hediondo.",
           "options": [
             {
-              "key": "1",
-              "text": "Certoé,"
+              "key": "C",
+              "text": "Certo"
             },
             {
               "key": "E",
@@ -2920,8 +2920,8 @@
           "prompt": "O condenado por crime de tortura, bem como aquele que se houver omitido em face das condutas que o caracterizam quando tinha o dever de evitá-las ou apurá-las, iniciará o cumprimento da pena em regime fechado.",
           "options": [
             {
-              "key": "1",
-              "text": "Certo -errado, detenção para o omisso, mas não necessariamente fechado."
+              "key": "C",
+              "text": "Certo"
             },
             {
               "key": "E",
@@ -3421,8 +3421,8 @@
           "prompt": "Reconhecimento, isolamento, fixação, coleta, acondicionamento e transporte são, nessa ordem, etapas da cadeia de custódia.",
           "options": [
             {
-              "key": "1",
-              "text": "Certo - sim, só não são TODAS as etapas."
+              "key": "C",
+              "text": "Certo"
             },
             {
               "key": "E",

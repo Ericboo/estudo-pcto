@@ -255,6 +255,36 @@ export async function loadAllSubjects(uid?: string): Promise<Subject[]> {
     }
   }
 
+  // Correção automática das 7 questões com alternativas quebradas em Processo Penal (sem apagar histórico)
+  const ppIdx = subjects.findIndex((s) => s.id === 'processo-penal');
+  if (ppIdx !== -1) {
+    const patchedIds = ['pp-i14', 'pp-b11', 'pp-b8', 'pp-k7', 'pp-c5', 'pp-c6', 'pp-f3'];
+    const needsPatch = subjects[ppIdx].questions.some(
+      (q) =>
+        (q.id === 'pp-i14' && q.options[0]?.key !== 'C') ||
+        (q.id === 'pp-b11' && q.options[0]?.key !== 'C') ||
+        (q.id === 'pp-b8' && q.options[0]?.key !== 'C') ||
+        (q.id === 'pp-k7' && q.options[0]?.key !== 'C') ||
+        (q.id === 'pp-c5' && q.answer !== 'C') ||
+        (q.id === 'pp-c6' && q.answer !== 'B') ||
+        (q.id === 'pp-f3' && q.answer !== 'B')
+    );
+    if (needsPatch) {
+      const seedPp = getSeedSubjects().find((s) => s.id === 'processo-penal');
+      if (seedPp) {
+        const fixes = seedPp.questions.filter((q) => patchedIds.includes(q.id));
+        if (fixes.length > 0) {
+          await addQuestionsToSubject('processo-penal', fixes, uid);
+          const fixMap = new Map(fixes.map((q) => [q.id, q]));
+          subjects[ppIdx] = {
+            ...subjects[ppIdx],
+            questions: subjects[ppIdx].questions.map((q) => fixMap.get(q.id) ?? q),
+          };
+        }
+      }
+    }
+  }
+
   return subjects;
 }
 
