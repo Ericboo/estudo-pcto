@@ -35,7 +35,8 @@ function buildCellOptions(
   cellOptions?: Record<string, string[]>
 ): string[] {
   const set = new Set<string>();
-  const custom = cellOptions?.[`${rIdx}-${colIdx}`];
+  const custom =
+    cellOptions?.[`r${rIdx}_c${colIdx}`] || cellOptions?.[`${rIdx}-${colIdx}`];
 
   if (Array.isArray(custom) && custom.length > 0) {
     for (const opt of custom) {
