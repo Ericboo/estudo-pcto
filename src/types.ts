@@ -42,6 +42,8 @@ export interface TableExercise {
   title: string;
   headers: string[];
   rows: string[][];
+  /** Optional per-cell dropdown options keyed by "${rowIdx}-${colIdx}" */
+  cellOptions?: Record<string, string[]>;
 }
 
 export interface VfItem {
@@ -79,6 +81,8 @@ export interface MemoryTable {
   description: string;
   headers: string[];
   rows: string[][];
+  /** Optional per-cell dropdown options keyed by "${rowIdx}-${colIdx}" */
+  cellOptions?: Record<string, string[]>;
 }
 
 export interface Subject {

@@ -22,30 +22,43 @@ interface MemoryTabProps {
 }
 
 /**
- * Monta as opções de dropdown de uma coluna (ordenadas alfabeticamente para não entregar a ordem)
- * + opções canônicas para colunas clássicas + "Não sei".
+ * Monta as opções de dropdown de uma célula:
+ * - Se `cellOptions["${rIdx}-${cIdx}"]` existir, usa exclusivamente essa lista individual
+ *   (garantindo a inclusão da resposta esperada) + "Não sei", evitando misturar temas.
+ * - Caso contrário, usa os valores únicos daquela coluna na tabela + "Não sei".
  */
-function buildColumnOptions(header: string, rows: string[][], colIdx: number): string[] {
+function buildCellOptions(
+  header: string,
+  rows: string[][],
+  rIdx: number,
+  colIdx: number,
+  cellOptions?: Record<string, string[]>
+): string[] {
   const set = new Set<string>();
-  const h = header.toLowerCase();
+  const custom = cellOptions?.[`${rIdx}-${colIdx}`];
 
-  if (h.includes('lista') || h.includes('rol')) {
-    set.add('Está no rol');
-    set.add('Não está no rol');
-  }
-  if (h.includes('prazo')) {
-    set.add('5 + 5 dias');
-    set.add('30 + 30 dias');
-    set.add('Não cabe');
-  }
-  if (h.includes('preventiva') || h === 'resposta') {
-    set.add('Cabe');
-    set.add('Não cabe');
-  }
+  if (Array.isArray(custom) && custom.length > 0) {
+    for (const opt of custom) {
+      const val = String(opt || '').trim();
+      if (val && val !== NAO_SEI) set.add(val);
+    }
+    const expected = (rows[rIdx]?.[colIdx] || '').trim();
+    if (expected) set.add(expected);
+  } else {
+    const h = header.toLowerCase();
+    if (h.includes('lista') || h.includes('rol')) {
+      set.add('Está no rol');
+      set.add('Não está no rol');
+    }
+    if (h.includes('preventiva') || h === 'resposta') {
+      set.add('Cabe');
+      set.add('Não cabe');
+    }
 
-  for (const row of rows) {
-    const val = (row[colIdx] || '').trim();
-    if (val) set.add(val);
+    for (const row of rows) {
+      const val = (row[colIdx] || '').trim();
+      if (val) set.add(val);
+    }
   }
 
   const sorted = Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -430,7 +443,13 @@ export const MemoryTab: React.FC<MemoryTabProps> = ({
                               }
                               const cellId = `${te.id}-${rIdx}-${cIdx}`;
                               const chosen = tableAnswers[cellId] || '';
-                              const options = buildColumnOptions(te.headers[cIdx] || '', te.rows, cIdx);
+                              const options = buildCellOptions(
+                                te.headers[cIdx] || '',
+                                te.rows,
+                                rIdx,
+                                cIdx,
+                                te.cellOptions
+                              );
                               const isRight =
                                 graded && chosen.trim().toLowerCase() === expected.trim().toLowerCase();
                               const isNaoSei = graded && chosen === NAO_SEI;
@@ -694,7 +713,13 @@ export const MemoryTab: React.FC<MemoryTabProps> = ({
                             }
                             const cellId = `${mt.id}-${rIdx}-${cIdx}`;
                             const chosen = ansMap[cellId] || '';
-                            const options = buildColumnOptions(mt.headers[cIdx] || '', mt.rows, cIdx);
+                            const options = buildCellOptions(
+                              mt.headers[cIdx] || '',
+                              mt.rows,
+                              rIdx,
+                              cIdx,
+                              mt.cellOptions
+                            );
                             const isRight =
                               isTableGraded &&
                               chosen.trim().toLowerCase() === expected.trim().toLowerCase();

@@ -178,6 +178,9 @@ export async function loadAllSubjects(uid?: string): Promise<Subject[]> {
             title: String(te.title ?? ''),
             headers: Array.isArray(te.headers) ? te.headers.map(String) : [],
             rows: deserializeRows(te.rows),
+            ...(te.cellOptions && typeof te.cellOptions === 'object'
+              ? { cellOptions: te.cellOptions as Record<string, string[]> }
+              : {}),
           })),
           vfBlocks: Array.isArray(dd.vfBlocks) ? dd.vfBlocks : [],
           checklist: Array.isArray(dd.checklist) ? dd.checklist : [],
@@ -195,6 +198,9 @@ export async function loadAllSubjects(uid?: string): Promise<Subject[]> {
         description: md.description ?? '',
         headers: Array.isArray(md.headers) ? md.headers : [],
         rows: deserializeRows(md.rows),
+        ...(md.cellOptions && typeof md.cellOptions === 'object'
+          ? { cellOptions: md.cellOptions as Record<string, string[]> }
+          : {}),
       };
     });
 
@@ -368,6 +374,7 @@ export async function seedSubjectsToFirestore(subjects: Subject[]): Promise<void
             title: te.title,
             headers: te.headers,
             rows: serializeRows(te.rows),
+            ...(te.cellOptions ? { cellOptions: te.cellOptions } : {}),
           })),
           vfBlocks: d.vfBlocks,
           checklist: d.checklist,
@@ -553,6 +560,7 @@ export async function upsertMemoryTable(
     description: table.description,
     headers: table.headers,
     rows: serializeRows(table.rows),
+    ...(table.cellOptions ? { cellOptions: table.cellOptions } : {}),
     updatedAt: nowIso(),
   });
 }
@@ -590,6 +598,7 @@ export async function upsertDrill(
       title: te.title,
       headers: te.headers,
       rows: serializeRows(te.rows),
+      ...(te.cellOptions ? { cellOptions: te.cellOptions } : {}),
     })),
     vfBlocks: drill.vfBlocks,
     checklist: drill.checklist,
