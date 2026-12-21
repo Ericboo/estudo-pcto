@@ -58,8 +58,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const globalStats = subjects.reduce(
     (acc, s) => {
-      acc.totalQuestions += s.questions.length;
-      for (const q of s.questions) {
+      const activeQs = s.questions.filter((q) => !q.archived && q.day > 0);
+      acc.totalQuestions += activeQs.length;
+      for (const q of activeQs) {
         const a = answers[q.id];
         if (a?.selected) {
           acc.answered += 1;
@@ -190,8 +191,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
         <div className="grid gap-4 md:grid-cols-2">
           {subjects.map((s) => {
-            const subErrors = s.questions.filter((q) => answers[q.id]?.inErrorBook).length;
-            const subAnswered = s.questions.filter((q) => answers[q.id]?.selected).length;
+            const activeQs = s.questions.filter((q) => !q.archived && q.day > 0);
+            const subErrors = activeQs.filter((q) => answers[q.id]?.inErrorBook).length;
+            const subAnswered = activeQs.filter((q) => answers[q.id]?.selected).length;
             const latestDrill = s.drills[0];
             const latestAttempt = latestDrill ? drillAttempts[latestDrill.id] : undefined;
             const Icon =
@@ -219,7 +221,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       <div>
                         <h3 className="text-base font-bold text-white">{s.name}</h3>
                         <p className="text-xs text-slate-400">
-                          {s.summarySections.length} tópicos · {s.questions.length} questões ·{' '}
+                          {s.summarySections.length} tópicos · {activeQs.length} questões ·{' '}
                           {s.memoryTables.length} tabelas flash
                         </p>
                       </div>
@@ -250,7 +252,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   {/* Quick metrics */}
                   <div className="mt-4 flex flex-wrap gap-2 text-xs">
                     <span className="rounded-lg bg-slate-950 px-2.5 py-1 text-slate-300 border border-slate-800">
-                      Respondidas: <strong>{subAnswered}/{s.questions.length}</strong>
+                      Respondidas: <strong>{subAnswered}/{activeQs.length}</strong>
                     </span>
                     {subErrors > 0 && (
                       <button

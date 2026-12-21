@@ -21,6 +21,7 @@ export interface Question {
   confidence: string;
   examUrl?: string;
   lawWarning?: boolean | string;
+  archived?: boolean;
 }
 
 export interface SummarySection {

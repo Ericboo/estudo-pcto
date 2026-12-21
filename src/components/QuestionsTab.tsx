@@ -8,6 +8,8 @@ import {
   RotateCcw,
   MessageSquare,
   Filter,
+  Archive,
+  Eye,
 } from 'lucide-react';
 import type { Subject, Question, QuestionAnswer } from '../types';
 
@@ -19,12 +21,8 @@ interface QuestionsTabProps {
   initialStatusFilter?: 'all' | 'pending' | 'errors' | 'correct';
 }
 
-function confidenceStyle(conf: string): string {
-  const c = conf.toLowerCase();
-  if (c.includes('oficial')) return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
-  if (c.includes('autoral')) return 'bg-violet-500/15 text-violet-300 border-violet-500/30';
-  if (c.includes('blog')) return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
-  return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+function isArchivedQuestion(q: Question): boolean {
+  return Boolean(q.archived) || q.day === 0;
 }
 
 export const QuestionsTab: React.FC<QuestionsTabProps> = ({
@@ -34,12 +32,24 @@ export const QuestionsTab: React.FC<QuestionsTabProps> = ({
   onAskTutorAboutQuestion,
   initialStatusFilter = 'all',
 }) => {
-  const days = useMemo(() => {
-    const set = new Set(subject.questions.map((q) => q.day));
-    return Array.from(set).sort((a, b) => a - b);
+  const { activeQuestions, archivedQuestions, activeDays } = useMemo(() => {
+    const active: Question[] = [];
+    const archived: Question[] = [];
+    for (const q of subject.questions) {
+      if (isArchivedQuestion(q)) archived.push(q);
+      else active.push(q);
+    }
+    const daySet = new Set(active.map((q) => q.day));
+    return {
+      activeQuestions: active,
+      archivedQuestions: archived,
+      activeDays: Array.from(daySet).sort((a, b) => a - b),
+    };
   }, [subject.questions]);
 
-  const [selectedDay, setSelectedDay] = useState<number | 'all'>(days[0] ?? 'all');
+  const [selectedDay, setSelectedDay] = useState<number | 'all' | 'archive'>(
+    activeDays[0] ?? 'all'
+  );
   const [selectedTopic, setSelectedTopic] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'errors' | 'correct'>(
     initialStatusFilter
@@ -50,9 +60,13 @@ export const QuestionsTab: React.FC<QuestionsTabProps> = ({
   const [draftEliminated, setDraftEliminated] = useState<Record<string, string[]>>({});
   const [retrying, setRetrying] = useState<Record<string, boolean>>({});
 
+  const poolForView = selectedDay === 'archive' ? archivedQuestions : activeQuestions;
+
   const filteredQuestions = useMemo(() => {
-    return subject.questions.filter((q) => {
-      if (selectedDay !== 'all' && q.day !== selectedDay) return false;
+    return poolForView.filter((q) => {
+      if (selectedDay !== 'all' && selectedDay !== 'archive' && q.day !== selectedDay) {
+        return false;
+      }
       if (selectedTopic !== 'all' && q.topicCode !== selectedTopic) return false;
       const ans = answers[q.id];
       if (statusFilter === 'pending' && ans?.selected) return false;
@@ -60,13 +74,13 @@ export const QuestionsTab: React.FC<QuestionsTabProps> = ({
       if (statusFilter === 'correct' && !ans?.isCorrect) return false;
       return true;
     });
-  }, [subject.questions, selectedDay, selectedTopic, statusFilter, answers]);
+  }, [poolForView, selectedDay, selectedTopic, statusFilter, answers]);
 
   const stats = useMemo(() => {
     let answered = 0;
     let correct = 0;
     let errors = 0;
-    for (const q of subject.questions) {
+    for (const q of poolForView) {
       const a = answers[q.id];
       if (a?.selected) {
         answered++;
@@ -74,8 +88,8 @@ export const QuestionsTab: React.FC<QuestionsTabProps> = ({
       }
       if (a?.inErrorBook) errors++;
     }
-    return { total: subject.questions.length, answered, correct, errors };
-  }, [subject.questions, answers]);
+    return { total: poolForView.length, answered, correct, errors };
+  }, [poolForView, answers]);
 
   const toggleEliminate = (qId: string, optKey: string) => {
     setDraftEliminated((prev) => {
@@ -126,6 +140,20 @@ export const QuestionsTab: React.FC<QuestionsTabProps> = ({
 
         {/* Day selector */}
         <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {archivedQuestions.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelectedDay('archive')}
+              className={`inline-flex items-center gap-1 shrink-0 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                selectedDay === 'archive'
+                  ? 'border-slate-400 bg-slate-700/60 text-slate-100'
+                  : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Archive className="h-3.5 w-3.5" />
+              Arquivo ({archivedQuestions.length})
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setSelectedDay('all')}
@@ -135,9 +163,9 @@ export const QuestionsTab: React.FC<QuestionsTabProps> = ({
                 : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
             }`}
           >
-            Todos os dias ({subject.questions.length})
+            Todos os dias ({activeQuestions.length})
           </button>
-          {days.map((d) => (
+          {activeDays.map((d) => (
             <button
               key={d}
               type="button"
@@ -202,14 +230,14 @@ export const QuestionsTab: React.FC<QuestionsTabProps> = ({
                 key={q.id}
                 className="rounded-2xl border border-slate-800 bg-slate-900/65 p-4 sm:p-5 space-y-4"
               >
-                {/* Header */}
+                {/* Header (Modo Cego: sem badges de banca/autoral) */}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="rounded-lg bg-amber-500/20 px-2 py-0.5 font-mono font-bold text-amber-300 border border-amber-500/30">
                       {q.code}
                     </span>
                     <span className="rounded-lg bg-slate-800 px-2 py-0.5 text-slate-300">
-                      Dia {q.day}
+                      {isArchivedQuestion(q) ? 'Arquivo' : `Dia ${q.day}`}
                     </span>
                     <span className="rounded-lg bg-slate-800/70 px-2 py-0.5 text-slate-400">
                       {q.type === 'ce' ? 'Certo / Errado' : 'Múltipla Escolha'}
@@ -218,32 +246,14 @@ export const QuestionsTab: React.FC<QuestionsTabProps> = ({
                       <span className="text-slate-400 hidden sm:inline">· {topicName}</span>
                     )}
                   </div>
+                </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${confidenceStyle(
-                        q.confidence
-                      )}`}
-                    >
-                      {q.confidence}
-                    </span>
-                    {q.examUrl && (
-                      <a
-                        href={q.examUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-950 px-2 py-0.5 text-[11px] text-sky-400 hover:border-sky-400/50"
-                      >
-                        Prova <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
+                {/* Optional base text / command block */}
+                {q.baseText && (
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs sm:text-sm leading-relaxed text-slate-300 whitespace-pre-line">
+                    {q.baseText}
                   </div>
-                </div>
-
-                {/* Metadata line */}
-                <div className="text-[11px] text-slate-400">
-                  {[q.board, q.organ, q.role, q.year].filter(Boolean).join(' · ')}
-                </div>
+                )}
 
                 {/* Prompt */}
                 <div className="whitespace-pre-line text-sm leading-relaxed text-slate-100">
@@ -381,6 +391,30 @@ export const QuestionsTab: React.FC<QuestionsTabProps> = ({
                         {q.explanation}
                       </p>
                     )}
+
+                    {/* Optional reveal of question origin after answering */}
+                    <details className="pt-1 text-[11px] text-slate-400">
+                      <summary className="inline-flex cursor-pointer items-center gap-1 text-slate-400 hover:text-slate-200 select-none">
+                        <Eye className="h-3 w-3" /> Revelar origem da questão
+                      </summary>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-1.5 text-slate-300">
+                        <span>
+                          {[q.confidence, q.board, q.organ, q.role, q.year]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                        {q.examUrl && (
+                          <a
+                            href={q.examUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-sky-400 hover:underline"
+                          >
+                            Prova <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
+                    </details>
                   </div>
                 )}
               </article>
