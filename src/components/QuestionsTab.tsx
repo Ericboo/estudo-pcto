@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Scissors,
   CheckCircle2,
@@ -47,9 +47,43 @@ export const QuestionsTab: React.FC<QuestionsTabProps> = ({
     };
   }, [subject.questions]);
 
-  const [selectedDay, setSelectedDay] = useState<number | 'all' | 'archive'>(
-    activeDays[0] ?? 'all'
-  );
+  const dayStats = useMemo(() => {
+    const map = new Map<number, { total: number; answered: number; correct: number }>();
+    for (const q of activeQuestions) {
+      const entry = map.get(q.day) ?? { total: 0, answered: 0, correct: 0 };
+      entry.total++;
+      const a = answers[q.id];
+      if (a?.selected) {
+        entry.answered++;
+        if (a.isCorrect) entry.correct++;
+      }
+      map.set(q.day, entry);
+    }
+    return map;
+  }, [activeQuestions, answers]);
+
+  const firstPendingDay = useMemo<number | 'all'>(() => {
+    const pending = activeDays.find((d) => {
+      const st = dayStats.get(d);
+      return st && st.answered < st.total;
+    });
+    return pending ?? activeDays[activeDays.length - 1] ?? 'all';
+  }, [activeDays, dayStats]);
+
+  const [selectedDay, setSelectedDay] = useState<number | 'all' | 'archive'>(firstPendingDay);
+  const autoSelectedForSubjectRef = useRef<string | null>(null);
+  const hasAnyAnswer = Object.keys(answers).length > 0;
+
+  useEffect(() => {
+    // Auto-select the first day with at least 1 unanswered question when opening a subject
+    // (and once again if answers finish loading asynchronously right after mount).
+    if (autoSelectedForSubjectRef.current !== subject.id) {
+      setSelectedDay(firstPendingDay);
+      if (hasAnyAnswer) {
+        autoSelectedForSubjectRef.current = subject.id;
+      }
+    }
+  }, [subject.id, firstPendingDay, hasAnyAnswer]);
   const [selectedTopic, setSelectedTopic] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'errors' | 'correct'>(
     initialStatusFilter
@@ -165,20 +199,31 @@ export const QuestionsTab: React.FC<QuestionsTabProps> = ({
           >
             Todos os dias ({activeQuestions.length})
           </button>
-          {activeDays.map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => setSelectedDay(d)}
-              className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                selectedDay === d
-                  ? 'border-amber-400 bg-amber-500/20 text-amber-200'
-                  : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Dia {d}
-            </button>
-          ))}
+          {activeDays.map((d) => {
+            const st = dayStats.get(d);
+            const hasAnswered = Boolean(st && st.answered > 0);
+            const isComplete = Boolean(st && st.total > 0 && st.answered === st.total);
+            return (
+              <button
+                key={d}
+                type="button"
+                onClick={() => {
+                  autoSelectedForSubjectRef.current = subject.id;
+                  setSelectedDay(d);
+                }}
+                className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  selectedDay === d
+                    ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                    : isComplete
+                    ? 'border-emerald-800/70 bg-emerald-950/30 text-emerald-300 hover:border-emerald-600'
+                    : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Dia {d}
+                {hasAnswered && st ? ` (${st.correct}/${st.total})` : ''}
+              </button>
+            );
+          })}
         </div>
 
         {/* Status + Topic filters */}

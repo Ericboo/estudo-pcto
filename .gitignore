@@ -12,3 +12,6 @@ CONTEXTO.md
 docs/claude-exports/
 firestore.rules
 
+
+# Firebase service account keys
+*firebase-adminsdk*.json
